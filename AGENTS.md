@@ -20,9 +20,11 @@ When adding or revising a plan in `docs/plans/`, update the feature summary belo
 - Show threads by recent activity. Each row previews the latest next step or shows “No sessions yet”. Opening a thread shows its full latest session with the next step first.
 - Persist threads and all saved sessions in on-device SQLite across app restarts. Confirm deletion by naming the thread, then delete it and its sessions together. [Thread plan](docs/plans/001-thread.md)
 
-### Daily momentum celebration
+### Checklist momentum and celebration
 
-- Celebrate once when a successful save records the first session of the local day on the last unfinished thread. Opening or refreshing the app, saving another session on a completed thread, deleting an unfinished thread, and an empty list all stay quiet. Completing a newly added thread or reaching full progress on a new day can trigger another burst.
+- Mark a thread complete on Home only when its checklist has at least one task and every task is checked. Derive the row indicator and sphere counts from the same SQLite result.
+- Weight threads equally. Use the unrounded completed/total fraction for percentage and spring the liquid to 0.01 + 0.99 × fraction. With zero threads the fraction is zero. Announce “2 of 3 threads completed” using the actual counts.
+- Celebrate only when a committed task tick brings all threads to completion. Adding, deleting, restoring, recording sessions, and changes of date never trigger a burst. This replaces the session-based trigger in the original confetti plan.
 - Coordinate screen-wide Skia confetti and the momentum sphere’s bubbles on one 2.4-second timeline. Animate forest, sage, and warm cream flecks with Reanimated, varying their size, rotation, and sideways drift. Navigating back during the burst shows only the time remaining.
 - Keep taps, scrolling, navigation, and accessibility focus available throughout. Skip confetti with Reduce Motion enabled. Stop on backgrounding or a change to Reduce Motion, and release animation resources on completion or unmount. [Daily momentum confetti plan](docs/plans/002-daily-momentum-confetti.md)
 
@@ -30,7 +32,12 @@ When adding or revising a plan in `docs/plans/`, update the feature summary belo
 
 - Add, rename, tick, untick, and delete tasks on thread detail. Keep tasks in creation order, confirm deletion by title, and show the saved count, including “0 of 0 completed”.
 - Use a checked indicator, strikethrough, and slightly dimmed text for completed tasks. Play one subtle native haptic after a successful tick. Unticking is silent.
-- Persist each thread’s checklist in the existing local SQLite database. Task completion is independent of session-based daily momentum. [Thread task checklist plan](docs/plans/003-thread-task-checklist.md)
+- Persist each thread’s checklist in the existing local SQLite database. Checklist completion drives home momentum independently of work sessions. [Thread task checklist plan](docs/plans/003-thread-task-checklist.md)
+
+### Spark
+
+- Open Spark from Home and choose a learning, project or workflow idea. Each topic returns one short action. “Give me another one” stays on that topic.
+- Use the fixed-topic server API and keep all provider configuration server-side. The current generator is a stub. Follow the manual provider and production Hosting steps in the [Spark plan](docs/plans/004-spark.md).
 
 ## Expo has changed — do not trust your training data
 
@@ -65,6 +72,17 @@ Run lint and typecheck before declaring any task done.
 
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
 Docs: https://docs.expo.dev/eas/index.md
+
+## Deploying
+
+The production API runs at [https://taskthreads.expo.app](https://taskthreads.expo.app). Deploy by exporting only the API routes and uploading that export to Expo Hosting. Hosting runs the routes at the production URL and supplies environment variables from the EAS `production` environment.
+
+```bash
+npx expo export --platform web --api-only
+eas deploy --prod --environment production
+```
+
+Never deploy the app's web side for now; deploy only the API routes.
 
 ## Rules
 
