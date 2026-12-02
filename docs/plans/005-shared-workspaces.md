@@ -36,7 +36,7 @@ Disconnected content is labeled as potentially stale; writes are rejected while 
 
 - [x] 1. Record plan/decisions and environment guard; implement schema, private ownership helpers, server issuance, scoped CRUD, atomic completion decision, limiter and bounded deletion. Automated Convex tests: isolation, guessed IDs, invalid-input attempts consume limits, global limit across credentials, completion/no-op/untick, empty state, full cleanup and code invalidation. Run lint/typecheck, commit after checks pass.
 - [x] 2. Replace active SQLite access with persisted workspace bootstrap and reactive Convex data. Adapt Home, detail, create/session and Spark save/context; add thread rename. Retain drafts and server acknowledgment, mark disconnection. Feed snapshot counts into existing sphere. Automated checks plus lint/typecheck; commit after checks pass.
-- [ ] 3. Add screenshot-consistent safe-area Settings: current counts, connection status, copy/share code, confirmed join, leave and destructive delete. Confirm warnings explain every device loses all data and any member can delete. Automated checks, lint/typecheck; commit after checks pass.
+- [x] 3. Add screenshot-consistent safe-area Settings: current counts, connection status, copy/share code, confirmed join, leave and destructive delete. Confirm warnings explain every device loses all data and any member can delete. Automated checks, lint/typecheck; commit after checks pass.
 - [ ] 4. STOP for user phone checks. On two devices verify shared CRUD/ticks/sessions, persistence after force quit, isolation from a third workspace, offline drafts and reconnect, local-only confetti, reduce motion/tilt/accessibility, Spark generate/save, canceled confirmations, leave, and deletion recovery. Test wrong invite throttling. Do not claim real synchronization until observed. Record each prompt requirement PASS/FAIL/NOT VERIFIED and remaining blockers. Commit verification after checks pass.
 
 ## Research
@@ -53,3 +53,7 @@ Public issuance can be abused and a global budget permits denial of service; ste
 Step 1 evidence: five convex-test backend cases pass (mock runtime, not live synchronization); TypeScript and Expo lint pass. Workspace deletion invalidates all alias capabilities; cleanup removes them.
 
 Step 2 evidence: reactive provider and all active screens use Convex; 7 backend tests and 19 regression checks pass; live independent WebSocket clients verify CRUD, ticks, latest-session updates, isolation, persisted server capability reuse and deletion notification. TypeScript, lint and iOS bundle export pass. AsyncStorage and physical app restart remain step 4 checks.
+
+Step 3 evidence: Settings compiles for iOS and Android; TypeScript and lint pass. All dialogs, copy/share controls and states are implemented. Native UI/clipboard/confirmation acceptance remains explicitly pending step 4. [Requirement audit and phone checks](005-shared-workspaces-verification.md).
+
+Live global budget verification also passes against rotated unregistered device values. Both platform exports pass. Remaining work is the physical-phone acceptance checklist; plan remains in progress.

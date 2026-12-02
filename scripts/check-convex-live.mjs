@@ -27,7 +27,21 @@ function watch(c, workspaceId) {
   });
   return { unsubscribe, wait(predicate) { if (latest !== undefined && predicate(latest)) return Promise.resolve(latest); return new Promise(resolve => waiters.push({ predicate, resolve })); } };
 }
+async function verifyGlobal() {
+  // Token buckets refill during network round trips; do not assume 61 serial
+  // requests must exhaust a 60/minute bucket. Bound attempts and wall clock.
+  for (let i = 0; i < 180; i++) {
+    const result = await a.action(api.credentials.join, { device: `unregistered-rotation-${i}`, code: 'INVALID' });
+    assert.ok(result.error === 'device' || result.error === 'rate_limit');
+    if (result.error === 'rate_limit') {
+      console.log('PASS: Live global invite limiter rejected attempts with rotating unregistered device values.');
+      return;
+    }
+  }
+  throw new Error('Global budget not reached within probe bounds');
+}
 try {
+  if (process.argv.includes('--global-only')) { await verifyGlobal(); } else {
   const da = await issue(a); const db = await issue(b); const dc = await issue(isolated);
   const wa = await create(a, da); const wc = await create(isolated, dc);
   const initial = await a.query(api.workspaces.snapshot, { workspaceId: wa });
@@ -70,6 +84,8 @@ try {
   assert.equal((await isolated.action(api.credentials.join, { device: dc, code: initial.inviteCode })).error, 'invalid_code');
   watchA.unsubscribe(); watchB.unsubscribe();
   console.log('PASS: Deletion pushed missing-workspace signal to the other client and invalidated its invite. Automatic app recovery still requires phone verification.');
+
+  }
 } catch {
   console.error('FAIL: Live backend checks did not complete. Ensure your existing convex dev process has pushed the functions. No synchronization claim should be inferred.');
   process.exitCode = 1;
