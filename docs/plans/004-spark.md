@@ -6,9 +6,9 @@ Open Spark from the Threads header, pick a topic, and read one action a solo dev
 
 ## Steps
 
-1. **Plan the boundary.** Record the API contract, stub behavior and production hookup below. Verify the SDK 58 router supports API routes, server web output and a native production origin.
-2. **Implement and check.** Add the Spark stack screen and POST /api/ideas. Use fixed server-side sample ideas, strict input and output checks, bounded calls and a temporary per-instance limit. Run route checks, export the API routes, run lint and typecheck. On the phone, open Spark from Home, try all three topics and ask twice for another idea. Check rapid taps, offline retry, navigation back and the existing Threads screen.
-3. **Manual follow-up.** Connect the chosen model and deploy to the existing Expo Hosting project using the steps below. Verify a request on the production alias and in the native app.
+1. [x] **Plan the boundary.** Record the API contract, stub behavior and production hookup below. Verify the SDK 58 router supports API routes, server web output and a native production origin. SDK 58 enables API routes by default with `web.output: "server"`; the native production client requires the Router plugin `origin` to be set to the deployed HTTPS server URL. Development resolves relative fetches from the Expo CLI origin. This project uses server output. ([SDK 58 Router reference](https://docs.expo.dev/versions/v58.0.0/sdk/router.md#configurable-properties) · [API Routes](https://docs.expo.dev/router/web/api-routes/)) The production alias does not exist yet, so configure `origin` after Hosting deployment.
+2. [ ] **Implement and check.** Add the Spark stack screen and POST /api/ideas. Use fixed server-side sample ideas, strict input and output checks, bounded calls and a temporary per-instance limit. Run route checks, export the API routes, run lint and typecheck. On the phone, open Spark from Home, try all three topics and ask twice for another idea. Check rapid taps, offline retry, navigation back and the existing Threads screen.
+3. [ ] **Manual follow-up.** Connect the chosen model and deploy to the existing Expo Hosting project using the steps below. Verify a request on the production alias and in the native app.
 
 ## Manual provider and hosting hookup
 
