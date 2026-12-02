@@ -6,12 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { DailyProgressSphere } from '@/components/daily-progress-sphere';
+import { useDailyProgress } from '@/hooks/use-daily-progress';
 
 type ThreadRow = { id: number; name: string; next_step: string | null };
 
 export default function ThreadsScreen() {
   const db = useSQLiteContext();
   const [threads, setThreads] = useState<ThreadRow[]>([]);
+  const dailyProgress = useDailyProgress();
 
   const loadThreads = useCallback(async () => {
     const rows = await db.getAllAsync<ThreadRow>(`
@@ -39,6 +42,7 @@ export default function ThreadsScreen() {
             <ThemedText style={styles.addText}>＋</ThemedText>
           </Pressable>
         </View>
+        <DailyProgressSphere {...dailyProgress} />
         {threads.length === 0 ? (
           <View style={styles.empty}>
             <View style={styles.emptyMark}><ThemedText style={styles.emptyIcon}>↗</ThemedText></View>

@@ -1,0 +1,65 @@
+// Run with: node --experimental-strip-types --test scripts/check-daily-progress.cjs
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { DatabaseSync } = require('node:sqlite');
+const { test } = require('node:test');
+const { localDayWindow, progressCounts, completedBySession, DAILY_PROGRESS_QUERY } = require('../src/utils/daily-progress.ts');
+
+test('local days follow device timezone and daylight saving boundaries', () => {
+  const original = process.env.TZ;
+  try {
+    process.env.TZ = 'Asia/Karachi';
+    const day = localDayWindow(new Date('2026-12-02T12:00:00Z'));
+    assert.equal(day.start, '2026-12-01T19:00:00.000Z');
+    assert.equal(day.end, '2026-12-02T19:00:00.000Z');
+    assert.equal(localDayWindow(new Date(day.midnight)).start, day.end);
+    process.env.TZ = 'America/New_York';
+    for (const [date, hours] of [['2026-03-08T12:00:00Z', 23], ['2026-11-01T12:00:00Z', 25]]) {
+      const window = localDayWindow(new Date(date));
+      assert.equal((Date.parse(window.end) - Date.parse(window.start)) / 3_600_000, hours);
+    }
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+});
+
+test('SQL counts threads once, includes midnight, excludes next midnight, and preserves history', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`CREATE TABLE threads (id INTEGER PRIMARY KEY);
+      CREATE TABLE sessions (thread_id INTEGER, saved_at TEXT);
+      INSERT INTO threads VALUES (1), (2), (3), (4);
+      INSERT INTO sessions VALUES
+        (1, '2026-12-01 19:00:00'), (1, '2026-12-02 09:00:00'),
+        (2, '2026-12-01 18:59:59'), (3, '2026-12-02 19:00:00'),
+        (4, '2026-12-02T18:59:59.999Z'), (99, '2026-12-02 10:00:00');`);
+    const rows = db.prepare(DAILY_PROGRESS_QUERY).all('2026-12-01T19:00:00Z', '2026-12-02T19:00:00Z');
+    assert.deepEqual(progressCounts(rows), { worked: 2, total: 4, fill: 0.505 });
+    assert.equal(db.prepare('SELECT count(*) AS count FROM sessions').get().count, 6);
+    assert.equal(progressCounts([]).fill, 0.01);
+    assert.equal(progressCounts([{ id: 1, worked_today: 0 }]).fill, 0.01);
+    assert.equal(progressCounts([{ id: 1, worked_today: 1 }]).fill, 1);
+  } finally { db.close(); }
+});
+
+test('celebration needs a newly worked thread, not launch, deletion, or day rollover', () => {
+  const previous = { day: 'today', threads: [{ id: 1, worked_today: 1 }, { id: 2, worked_today: 0 }] };
+  const completed = { day: 'today', threads: [{ id: 1, worked_today: 1 }, { id: 2, worked_today: 1 }] };
+  assert.equal(completedBySession(previous, completed), true);
+  assert.equal(completedBySession(null, completed), false);
+  assert.equal(completedBySession(completed, completed), false);
+  assert.equal(completedBySession(previous, { ...completed, day: 'tomorrow' }), false);
+  assert.equal(completedBySession(previous, { day: 'today', threads: [{ id: 1, worked_today: 1 }] }), false);
+  assert.equal(completedBySession(previous, { day: 'today', threads: [] }), false);
+});
+
+test('SkSL compiles in Skia and exposes the expected uniforms', async () => {
+  const CanvasKit = await require('canvaskit-wasm/bin/full/canvaskit.js')();
+  const source = readFileSync(require.resolve('../src/components/liquid-sphere-shader.ts'), 'utf8').split('`')[1];
+  let error = '';
+  const effect = CanvasKit.RuntimeEffect.Make(source, (message) => { error = message; });
+  assert.ok(effect, error);
+  assert.equal(effect.getUniformCount(), 5);
+  effect.delete();
+});
