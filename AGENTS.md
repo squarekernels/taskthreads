@@ -13,6 +13,11 @@ When adding or revising a plan in `docs/plans/`, update the feature summary belo
 
 ## Planned features
 
+### Shared Convex workspaces
+
+- Accountless shared workspaces replace active SQLite persistence without importing or deleting legacy local data. Secret membership persists in AsyncStorage; limited invite exchange enables reactive collaboration. Preserve checklist progress, local-action confetti and the existing visual language. [Shared workspaces plan](docs/plans/005-shared-workspaces.md)
+
+
 ### Thread capture and resume
 
 - Create a thread with a nonblank name for a project or learning activity.
@@ -72,6 +77,8 @@ Run lint and typecheck before declaring any task done.
 
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
 Docs: https://docs.expo.dev/eas/index.md
+
+Never run `eas env:pull`, because it replaces `.env.local` and removes the Convex settings.
 
 ## Deploying
 
