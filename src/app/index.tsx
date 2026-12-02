@@ -1,4 +1,4 @@
-import { Link, router, useFocusEffect } from 'expo-router';
+import { Link, router, Stack, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -32,6 +32,7 @@ export default function ThreadsScreen() {
 
   return (
     <ThemedView style={styles.page}>
+      <Stack.Screen options={{ headerRight: () => <Link href="/spark" style={styles.sparkLink}>Spark</Link> }} />
       <SafeAreaView edges={['bottom']} style={styles.safe}>
         <View style={styles.heading}>
           <View>
@@ -84,6 +85,7 @@ export default function ThreadsScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   safe: { flex: 1, paddingHorizontal: 24 },
+  sparkLink: { color: '#718074', fontSize: 16, fontWeight: '600', paddingVertical: 8 },
   heading: { paddingTop: 28, paddingBottom: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   eyebrow: { fontSize: 10, letterSpacing: 2, fontWeight: '700', marginBottom: 12 },
   title: { fontSize: 42, lineHeight: 48, letterSpacing: -1.8, fontWeight: '600' },
