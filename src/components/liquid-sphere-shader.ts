@@ -4,11 +4,18 @@ export const LIQUID_SHADER = `
 uniform float time;
 uniform float fill;
 uniform float bubbleTime;
+uniform float tilt;
 uniform float3 liquidColor;
 uniform float3 lightColor;
 
 half4 main(float2 position) {
   float2 uv = position / 136.0;
+  // Rotate about the circle's center into gravity-aligned coordinates. A rotated
+  // circular segment has the same area at every angle, so tilt cannot change fill.
+  float2 centered = uv - float2(0.5);
+  float c = cos(tilt);
+  float s = sin(tilt);
+  uv = float2(c * centered.x - s * centered.y, s * centered.x + c * centered.y) + float2(0.5);
   float level = clamp(fill, 0.01, 1.0);
   // Taper waves at both endpoints: a visible meniscus at 1%, a full circle at 100%.
   float amplitude = min(0.018, min(level * 0.22, (1.0 - level) * 0.5));

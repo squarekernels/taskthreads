@@ -4,6 +4,30 @@ const { readFileSync } = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
 const { test } = require('node:test');
 const { localDayWindow, progressCounts, completedBySession, DAILY_PROGRESS_QUERY } = require('../src/utils/daily-progress.ts');
+const { filteredGravity, gravityTilt } = require('../src/utils/liquid-tilt.ts');
+
+test('tilt follows gravity, rejects missing data, and filters hand movement and noise', () => {
+  const gravity = filteredGravity({ accelerationIncludingGravity: { x: 2, y: -9, z: 0 }, acceleration: { x: 2, y: 1, z: 0 } }, null);
+  assert.deepEqual(gravity, { x: 0, y: 10 });
+  assert.equal(gravityTilt(gravity, 0), 0);
+  assert.equal(filteredGravity({ accelerationIncludingGravity: { x: NaN, y: 0, z: 0 }, acceleration: { x: 0, y: 0, z: 0 } }, null), null);
+  assert.equal(filteredGravity({}, gravity), null);
+  const sample = (x, y) => ({ accelerationIncludingGravity: { x, y, z: 0 }, acceleration: { x: 0, y: 0, z: 0 } });
+  const smoothed = filteredGravity(sample(4, -10), gravity);
+  assert.equal(smoothed.x, 1);
+  assert.ok(gravityTilt(smoothed, 0) > 0);
+  assert.ok(gravityTilt(smoothed, 0) < Math.atan2(4, 10));
+  assert.equal(gravityTilt({ x: -5, y: 5 }, 0), -Math.PI / 4);
+  assert.equal(gravityTilt({ x: 5, y: 5 }, 0), Math.PI / 4);
+});
+
+test('flat phones stay horizontal and crossing upside down follows the shortest arc', () => {
+  assert.equal(gravityTilt({ x: 0.1, y: -0.2 }, 1), 0);
+  const previous = Math.PI - 0.01;
+  const next = gravityTilt({ x: -0.1, y: -10 }, previous);
+  assert.ok(next > Math.PI);
+  assert.ok(Math.abs(next - previous) < 0.03);
+});
 
 test('local days follow device timezone and daylight saving boundaries', () => {
   const original = process.env.TZ;
@@ -60,6 +84,33 @@ test('SkSL compiles in Skia and exposes the expected uniforms', async () => {
   let error = '';
   const effect = CanvasKit.RuntimeEffect.Make(source, (message) => { error = message; });
   assert.ok(effect, error);
-  assert.equal(effect.getUniformCount(), 5);
+  assert.equal(effect.getUniformCount(), 6);
+  // Render the actual shader at different angles. Rotating the liquid may move
+  // pixels, but its total color coverage inside the circle must stay constant.
+  const surface = CanvasKit.MakeSurface(136, 136);
+  assert.ok(surface);
+  const canvas = surface.getCanvas();
+  const coverage = (fill, tilt) => {
+    canvas.clear(CanvasKit.TRANSPARENT);
+    const shader = effect.makeShader([0, fill, 0, tilt, 0x26 / 255, 0x3c / 255, 0x35 / 255, 0xdb / 255, 0xe5 / 255, 0xd8 / 255]);
+    const paint = new CanvasKit.Paint();
+    paint.setShader(shader);
+    paint.setAntiAlias(true);
+    canvas.drawCircle(68, 68, 68, paint);
+    const pixels = canvas.readPixels(0, 0, { width: 136, height: 136, colorType: CanvasKit.ColorType.RGBA_8888, alphaType: CanvasKit.AlphaType.Unpremul, colorSpace: CanvasKit.ColorSpace.SRGB });
+    assert.ok(pixels);
+    let amount = 0;
+    for (let i = 0; i < pixels.length; i += 4) amount += pixels[i] * pixels[i + 3] / 255;
+    shader.delete();
+    paint.delete();
+    return amount / (136 * 136 * 255);
+  };
+  for (const fill of [0.01, 0.25, 0.505, 0.8, 1]) {
+    const horizontal = coverage(fill, 0);
+    for (const tilt of [-1.2, -0.4, 0.4, 1.2, Math.PI]) {
+      assert.ok(Math.abs(coverage(fill, tilt) - horizontal) < 0.003, `Fill coverage changed at fill=${fill}, tilt=${tilt}`);
+    }
+  }
+  surface.delete();
   effect.delete();
 });

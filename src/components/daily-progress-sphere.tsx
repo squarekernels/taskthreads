@@ -5,6 +5,7 @@ import { AccessibilityInfo, AppState, StyleSheet, View } from 'react-native';
 import { cancelAnimation, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { LIQUID_SHADER, SPHERE_SIZE } from '@/components/liquid-sphere-shader';
+import { useLiquidTilt } from '@/hooks/use-liquid-tilt';
 
 type Props = { worked: number; total: number; fill: number; celebration: number };
 
@@ -27,6 +28,7 @@ export function DailyProgressSphere({ worked, total, fill, celebration }: Props)
   const effect = useMemo(() => compileShader(), []);
   const initialReduceMotion = useReducedMotion();
   const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
+  const tilt = useLiquidTilt(Boolean(effect) && !reduceMotion);
   const [visible, setVisible] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const time = useSharedValue(0);
@@ -85,7 +87,7 @@ export function DailyProgressSphere({ worked, total, fill, celebration }: Props)
   }, [effect, foreground, reduceMotion, setActive, visible]);
 
   const uniforms = useDerivedValue(() => ({
-    time: time.get(), fill: level.get(), bubbleTime: bubbleTime.get(),
+    time: time.get(), fill: level.get(), bubbleTime: bubbleTime.get(), tilt: reduceMotion ? 0 : tilt.get(),
     liquidColor: FOREST, lightColor: SAGE,
   }));
 
