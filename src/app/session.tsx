@@ -2,15 +2,14 @@ import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useWorkspace } from '@/data/workspace';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { saveSession } from '@/utils/daily-celebration';
 
 export default function RecordSessionScreen() {
   const { threadId } = useLocalSearchParams<{ threadId: string }>();
-  const db = useSQLiteContext();
+  const workspace = useWorkspace();
   const [accomplished, setAccomplished] = useState('');
   const [blocker, setBlocker] = useState('');
   const [nextStep, setNextStep] = useState('');
@@ -27,7 +26,7 @@ export default function RecordSessionScreen() {
     savingRef.current = true;
     setSaving(true);
     try {
-      await saveSession(db, { threadId: Number(threadId), accomplished: accomplished.trim(), blocker: blocker.trim(), nextStep: nextStep.trim() });
+      await workspace.recordSession({ threadId, accomplished: accomplished.trim(), blocker: blocker.trim(), nextStep: nextStep.trim() });
       router.dismissTo(`/thread/${threadId}`);
     } catch {
       setError('Could not save your session. Your notes are still here; try again.');

@@ -82,4 +82,27 @@ describe('workspace capabilities', () => {
       for (const table of ['threads', 'tasks', 'sessions', 'capabilities'] as const) expect(await ctx.db.query(table).collect()).toEqual([]);
     });
   });
+  it('bounds server-issued device credential rotation', async () => {
+    const t = setup();
+    for (let i = 0; i < 20; i++) expect(await t.action(api.credentials.issueDevice, {})).toHaveProperty('device');
+    expect(await t.action(api.credentials.issueDevice, {})).toMatchObject({ error: 'rate_limit' });
+  });
+  it('cleans more than one deletion batch without touching another workspace', async () => {
+    const t = setup(); const a = await create(t); const b = await create(t);
+    const threadId = await t.mutation(api.data.createThread, { workspaceId: a.workspaceId, name: 'Many' });
+    await t.mutation(api.data.createThread, { workspaceId: b.workspaceId, name: 'Keep', suggestion: 'Keep task' });
+    await t.run(async ctx => {
+      const thread = await ctx.db.get(threadId);
+      for (let i = 0; i < 205; i++) {
+        await ctx.db.insert('tasks', { workspace: thread!.workspace, thread: threadId, title: `Task ${i}`, completed: false });
+        await ctx.db.insert('sessions', { workspace: thread!.workspace, thread: threadId, accomplished: '', blocker: '', next_step: `Next ${i}` });
+      }
+    });
+    await t.mutation(api.workspaces.remove, { workspaceId: a.workspaceId });
+    await t.finishAllScheduledFunctions(() => {});
+    const kept = await t.query(api.workspaces.snapshot, { workspaceId: b.workspaceId });
+    expect(kept?.tasks).toHaveLength(1); expect(kept?.threads).toHaveLength(1);
+    await t.run(async ctx => { expect(await ctx.db.query('tasks').collect()).toHaveLength(1); expect(await ctx.db.query('sessions').collect()).toEqual([]); });
+  });
+
 });

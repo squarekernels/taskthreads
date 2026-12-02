@@ -1,39 +1,19 @@
-import { Link, router, useFocusEffect } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
-import { AppState, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Link, router } from 'expo-router';
+import { useWorkspace } from '@/data/workspace';
+import { DailyProgressSphere } from '@/components/daily-progress-sphere';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TaskProgressBar } from '@/components/task-progress-bar';
-import { homeThreadsQuery, type HomeThread } from '@/utils/thread-progress';
+import { progressCounts } from '@/utils/thread-progress';
 
 export default function ThreadsScreen() {
-  const db = useSQLiteContext();
-  const [threads, setThreads] = useState<HomeThread[]>([]);
+  const { snapshot } = useWorkspace();
+  const threads = snapshot.threads;
   const latest = threads[0];
-
-  useFocusEffect(useCallback(() => {
-    let request = 0;
-    async function refresh() {
-      const current = ++request;
-      try {
-        const rows = await db.getAllAsync<HomeThread>(homeThreadsQuery);
-        if (current === request) setThreads(rows);
-      } catch (error) {
-        console.error('Unable to load threads', error);
-      }
-    }
-    void refresh();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
-    });
-    return () => {
-      request++;
-      subscription.remove();
-    };
-  }, [db]));
+  const progress = progressCounts(threads);
 
   return (
     <ThemedView style={styles.page}>
@@ -50,6 +30,7 @@ export default function ThreadsScreen() {
                   <ThemedText style={styles.eyebrow} themeColor="textSecondary">YOUR WORK, IN CONTEXT</ThemedText>
                   <ThemedText type="title" style={styles.title}>Threads</ThemedText>
                 </View>
+                <Link href="/settings" accessibilityLabel="Open Settings" style={styles.sparkLink}>⚙</Link>
                 <Link href="/spark" accessibilityLabel="Open Spark" style={styles.sparkLink}>✦</Link>
               </View>
               <Pressable accessibilityRole="button" onPress={() => router.push(latest ? `/thread/${latest.id}` : '/create')} style={styles.continueCard}>
@@ -60,6 +41,7 @@ export default function ThreadsScreen() {
                   <ThemedText style={styles.continueArrow}>↗</ThemedText>
                 </View>
               </Pressable>
+              <DailyProgressSphere completed={progress.completed} total={progress.total} fill={progress.fill} />
               <View style={styles.sectionHeading}>
                 <ThemedText style={styles.sectionTitle}>Your threads</ThemedText>
                 <ThemedText themeColor="textSecondary" style={styles.sectionCount}>{threads.length} {threads.length === 1 ? 'thread' : 'threads'}</ThemedText>

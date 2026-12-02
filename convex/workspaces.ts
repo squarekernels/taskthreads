@@ -28,7 +28,7 @@ export const create = internalMutation({ args: { device: v.string(), workspaceId
 }});
 // No public code lookup query: all attempts consume persisted global and device budgets.
 // The secret is returned only by this credential exchange (and creation).
-// Store encrypted capability material separately from normal public snapshot data.
+// Store only credential digests; snapshots contain no credential material.
 export const exchange = internalMutation({ args: { device: v.string(), code: v.string(), workspaceId: v.string() }, handler: async (ctx, { device, code, workspaceId }) => {
   const global = await limits.limit(ctx, 'invites');
   if (!global.ok) return { error: 'rate_limit', retryAfter: global.retryAfter };

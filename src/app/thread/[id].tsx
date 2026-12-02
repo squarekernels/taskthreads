@@ -1,7 +1,7 @@
-import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useWorkspace, type SharedTask as Task } from '@/data/workspace';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Alert, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
@@ -9,41 +9,29 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TaskProgressBar } from '@/components/task-progress-bar';
 
-import { setTaskCompletion } from '@/utils/thread-progress';
 import { publishDailyCelebration } from '@/utils/daily-celebration';
-
-type Thread = { id: number; name: string };
-type Session = { accomplished: string; blocker: string; next_step: string };
-type Task = { id: number; title: string; completed: number };
 
 export default function ThreadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const db = useSQLiteContext();
-  const [thread, setThread] = useState<Thread | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const workspace = useWorkspace();
+  const thread = workspace.snapshot.threads.find(t => t.id === id);
+  const tasks = workspace.snapshot.tasks.filter(t => t.threadId === id);
+  const session = workspace.snapshot.sessions.filter(s => s.threadId === id).at(-1);
   const [showCompleted, setShowCompleted] = useState(false);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const savingRef = useRef(false);
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
 
   const completedCount = tasks.filter((task) => task.completed === 1).length;
 
-  const loadThread = useCallback(async () => {
-    const row = await db.getFirstAsync<Thread>('SELECT id, name FROM threads WHERE id = ?', Number(id));
-    setThread(row ?? null);
-    const rows = await db.getAllAsync<Task>('SELECT id, title, completed FROM tasks WHERE thread_id = ? ORDER BY id', Number(id));
-    setTasks(rows);
-    const latest = await db.getFirstAsync<Session>('SELECT accomplished, blocker, next_step FROM sessions WHERE thread_id = ? ORDER BY id DESC LIMIT 1', Number(id));
-    setSession(latest ?? null);
-  }, [db, id]);
-
-  useFocusEffect(useCallback(() => { void loadThread(); }, [loadThread]));
-
   function startAdd() {
-    setEditingId(-1);
+    setEditingId('new');
     setTitle('');
     setError('');
   }
@@ -64,16 +52,11 @@ export default function ThreadScreen() {
     savingRef.current = true;
     setBusy(true);
     try {
-      if (editingId === -1) {
-        await db.runAsync('INSERT INTO tasks (thread_id, title) VALUES (?, ?)', Number(id), trimmed);
-      } else if (editingId !== null) {
-        await db.runAsync('UPDATE tasks SET title = ? WHERE id = ? AND thread_id = ?', trimmed, editingId, Number(id));
-      }
+      await workspace.saveTask(id, trimmed, editingId === 'new' ? undefined : editingId);
       Keyboard.dismiss();
       setEditingId(null);
       setTitle('');
       setError('');
-      await loadThread();
     } catch {
       setError('Could not save this task. Your text is still here; try again.');
     } finally {
@@ -83,10 +66,13 @@ export default function ThreadScreen() {
   }
 
   async function toggleTask(task: Task) {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setBusy(true);
     const completed = task.completed === 1 ? 0 : 1;
     try {
-      const changed = await setTaskCompletion(db, Number(id), task.id, completed, publishDailyCelebration);
-      await loadThread();
+      const { changed, celebrate } = await workspace.tick(task.id, completed === 1);
+      if (celebrate && active.current && AppState.currentState === 'active') publishDailyCelebration();
       if (changed && completed === 1) {
         try {
           if (process.env.EXPO_OS === 'android') await Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Toggle_On);
@@ -97,7 +83,7 @@ export default function ThreadScreen() {
       }
     } catch {
       setError('Could not update this task. Please try again.');
-    }
+    } finally { savingRef.current = false; setBusy(false); }
   }
 
   function confirmDelete(task: Task) {
@@ -109,8 +95,7 @@ export default function ThreadScreen() {
 
   async function deleteTask(task: Task) {
     try {
-      await db.runAsync('DELETE FROM tasks WHERE id = ? AND thread_id = ?', task.id, Number(id));
-      await loadThread();
+      await workspace.deleteTask(task.id);
     } catch {
       setError('Could not delete this task. Please try again.');
     }
@@ -119,7 +104,7 @@ export default function ThreadScreen() {
   function renderTask(task: Task) {
     return (
       <View key={task.id} style={styles.taskRow}>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: task.completed === 1 }} accessibilityLabel={task.title} onPress={() => { void toggleTask(task); }} style={[styles.checkbox, task.completed === 1 && styles.checkboxChecked]}>
+        <Pressable accessibilityRole="checkbox" disabled={busy} accessibilityState={{ checked: task.completed === 1, disabled: busy }} accessibilityLabel={task.title} onPress={() => { void toggleTask(task); }} style={[styles.checkbox, task.completed === 1 && styles.checkboxChecked]}>
           {task.completed === 1 && <ThemedText style={styles.checkmark}>✓</ThemedText>}
         </Pressable>
         <ThemedText style={[styles.taskText, task.completed === 1 && styles.taskDone]}>{task.title}</ThemedText>
@@ -153,6 +138,14 @@ export default function ThreadScreen() {
                 <View style={styles.hero}>
                   <ThemedText style={styles.eyebrow} themeColor="textSecondary">YOUR THREAD</ThemedText>
                   <ThemedText type="title" style={styles.title}>{thread.name}</ThemedText>
+                  <Pressable accessibilityRole="button" onPress={() => { setName(thread.name); setRenaming(true); }}><ThemedText style={styles.copy}>Rename thread</ThemedText></Pressable>
+                  {renaming && <View>
+                    <TextInput accessibilityLabel="Thread name" value={name} onChangeText={setName} style={styles.input} />
+                    <Pressable accessibilityRole="button" disabled={busy} onPress={async () => { setBusy(true); try { await workspace.renameThread(id, name); setRenaming(false); setError(''); } catch { setError('Could not rename thread. Check the name and connection, then retry.'); } finally { setBusy(false); } }}><ThemedText>Save name</ThemedText></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => setRenaming(false)}><ThemedText>Cancel</ThemedText></Pressable>
+                  </View>}
+                  <Pressable accessibilityRole="button" onPress={() => Alert.alert('Delete thread?', `“${thread.name}” and its tasks and sessions will be deleted for every connected device.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { try { await workspace.deleteThread(id); router.replace('/'); } catch { setError('Could not delete thread. Please try again.'); } } }])}><ThemedText style={styles.error}>Delete thread</ThemedText></Pressable>
+
                 </View>
                 {session ? (
                   <View style={styles.emptyCard}>
@@ -204,17 +197,17 @@ export default function ThreadScreen() {
                   {editingId === null && error ? <ThemedText accessibilityRole="alert" style={styles.error}>{error}</ThemedText> : null}
                 </View>
               </>
-            ) : null}
+            ) : <ThemedText>This thread is no longer available.</ThemedText>}
           </ScrollView>
           {thread && editingId !== null && (
             <View style={styles.composer}>
               <View style={styles.editor}>
-                <ThemedText style={styles.inputLabel}>{editingId === -1 ? 'New task' : 'Edit task'}</ThemedText>
+                <ThemedText style={styles.inputLabel}>{editingId === 'new' ? 'New task' : 'Edit task'}</ThemedText>
                 <TextInput accessibilityLabel="Task title" autoFocus editable={!busy} submitBehavior="submit" value={title} onChangeText={(value) => { setTitle(value); setError(''); }} placeholder="What needs to get done?" placeholderTextColor="#89938A" onSubmitEditing={() => { void saveTask(); }} returnKeyType="done" style={styles.input} />
                 {error ? <ThemedText accessibilityRole="alert" style={styles.error}>{error}</ThemedText> : null}
                 <View style={styles.editorActions}>
                   <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setEditingId(null); setTitle(''); setError(''); Keyboard.dismiss(); }} style={styles.cancelButton}><ThemedText style={styles.cancelText}>Cancel</ThemedText></Pressable>
-                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void saveTask(); }} style={styles.saveButton}><ThemedText style={styles.saveText}>{busy ? 'Saving…' : editingId === -1 ? 'Add task' : 'Save'}</ThemedText></Pressable>
+                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void saveTask(); }} style={styles.saveButton}><ThemedText style={styles.saveText}>{busy ? 'Saving…' : editingId === 'new' ? 'Add task' : 'Save'}</ThemedText></Pressable>
                 </View>
               </View>
             </View>

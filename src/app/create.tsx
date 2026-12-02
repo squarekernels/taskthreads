@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useWorkspace } from '@/data/workspace';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 
 export default function CreateThreadScreen() {
-  const db = useSQLiteContext();
+  const workspace = useWorkspace();
   const { sparkIdea } = useLocalSearchParams<{ sparkIdea?: string }>();
   const suggestion = typeof sparkIdea === 'string' ? sparkIdea.slice(0, 1200) : '';
   const [name, setName] = useState(suggestion.slice(0, 80));
@@ -26,12 +26,7 @@ export default function CreateThreadScreen() {
     savingRef.current = true;
     setSaving(true);
     try {
-      let threadId = 0;
-      await db.withExclusiveTransactionAsync(async txn => {
-        const result = await txn.runAsync('INSERT INTO threads (name) VALUES (?)', trimmedName);
-        threadId = result.lastInsertRowId;
-        if (suggestion) await txn.runAsync('INSERT INTO tasks (thread_id, title) VALUES (?, ?)', threadId, suggestion);
-      });
+      const threadId = await workspace.createThread(trimmedName, suggestion || undefined);
       router.replace(`/thread/${threadId}`);
     } catch {
       setError('Could not save this thread. Please try again.');

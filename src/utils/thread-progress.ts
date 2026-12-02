@@ -8,7 +8,7 @@ const threadCompletion = `
   GROUP BY t.id
 `;
 
-export type HomeThread = { id: number; name: string; next_step: string | null; completed: number; task_count: number; completed_count: number };
+export type HomeThread = { id: number | string; name: string; next_step: string | null; completed: number; task_count: number; completed_count: number };
 
 export const homeThreadsQuery = `
   WITH checklist AS (${threadCompletion})

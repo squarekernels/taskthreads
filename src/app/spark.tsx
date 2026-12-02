@@ -1,12 +1,12 @@
 import { Link, router, useFocusEffect } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useWorkspace, type SharedThread as SparkThread } from '@/data/workspace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { topicLabels, type Idea, type Topic } from '@/utils/spark';
-import { loadSparkContext, loadSparkThreads, type SparkThread } from '@/utils/spark-context';
+import { sharedSparkContext } from '@/utils/shared-spark-context';
 import { fetchSparkIdea, SparkRequestError, type SparkRequest } from '@/utils/spark-request';
 
 const topics: { key: Topic; description: string }[] = [
@@ -16,7 +16,8 @@ const topics: { key: Topic; description: string }[] = [
 ];
 
 export default function SparkScreen() {
-  const db = useSQLiteContext();
+  const workspace = useWorkspace();
+  const threads = workspace.snapshot.threads;
   const active = useRef<AbortController | null>(null);
   const failedRequest = useRef<SparkRequest | null>(null);
   const saving = useRef(false);
@@ -24,7 +25,6 @@ export default function SparkScreen() {
   const [ideas, setIdeas] = useState<Partial<Record<Topic, Idea>>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<SparkRequestError | null>(null);
-  const [threads, setThreads] = useState<SparkThread[]>([]);
   const [choosingThread, setChoosingThread] = useState(false);
   const [saveState, setSaveState] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -32,17 +32,12 @@ export default function SparkScreen() {
   const current = topic ? ideas[topic] : undefined;
 
   useFocusEffect(useCallback(() => {
-    let mounted = true;
     setLoading(false);
-    loadSparkThreads(db).then(rows => { if (mounted) setThreads(rows); }).catch(() => {
-      if (mounted) setSaveError('Could not load your threads. Try opening Spark again.');
-    });
     return () => {
-      mounted = false;
       active.current?.abort();
       active.current = null;
     };
-  }, [db]));
+  }, []));
 
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
 
@@ -62,15 +57,7 @@ export default function SparkScreen() {
       let request = retry && failedRequest.current?.topic === next ? failedRequest.current : null;
       if (!request) {
         // Capture one snapshot; Retry sends this same topic, cursor and context.
-        let context;
-        try {
-          const recent = await loadSparkThreads(db);
-          context = await loadSparkContext(db, recent);
-          if (active.current !== controller) return;
-          setThreads(recent);
-        } catch {
-          throw new SparkRequestError('local_data', 'Could not read your recent progress. Your threads are still saved; try again.');
-        }
+        const context = sharedSparkContext(workspace.snapshot);
         request = { topic: next, context, ...(ideas[next] ? { cursor: ideas[next]!.cursor } : {}) };
       }
       failedRequest.current = request;
@@ -103,7 +90,7 @@ export default function SparkScreen() {
     setBusySaving(true);
     setSaveError('');
     try {
-      await db.runAsync('INSERT INTO tasks (thread_id, title) VALUES (?, ?)', thread.id, current.idea);
+      await workspace.saveTask(thread.id, current.idea);
       setSaveState(`Added to ${thread.name}`);
       setChoosingThread(false);
     } catch {

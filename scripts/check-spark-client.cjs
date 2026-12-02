@@ -68,3 +68,21 @@ test('progress context includes completed tasks and sessions, bounded to three t
   assert.equal(context[0].tasks[0].completed, true);
   assert.equal(context[0].session.next_step, 'Practice');
 });
+
+test('shared workspace context sends only bounded current workspace data', () => {
+  const { sharedSparkContext } = require('../src/utils/shared-spark-context.ts');
+  const snapshot = {
+    inviteCode: 'PRIVATECODE',
+    threads: ['a', 'b', 'c', 'd'].map(id => ({ id, name: 'n'.repeat(200) })),
+    tasks: Array.from({ length: 9 }, (_, id) => ({ id: String(id), threadId: 'a', title: 't'.repeat(400), completed: id === 0 ? 1 : 0 })),
+    sessions: [{ id: 's1', threadId: 'a', accomplished: 'old', blocker: '', next_step: 'old' }, { id: 's2', threadId: 'a', accomplished: 'a'.repeat(400), blocker: '', next_step: 'latest' }],
+  };
+  const context = sharedSparkContext(snapshot);
+  assert.equal(context.length, 3);
+  assert.equal(context[0].name.length, 160);
+  assert.equal(context[0].tasks.length, 6);
+  assert.equal(context[0].tasks[0].title.length, 280);
+  assert.equal(context[0].session.next_step, 'latest');
+  assert.equal(context[0].session.accomplished.length, 280);
+  assert.ok(!JSON.stringify(context).includes('PRIVATECODE'));
+});

@@ -13,6 +13,7 @@ Start the first Convex workspace EMPTY. Never automatically import local threads
 ## Database schema
 
 - workspaces: SHA-256 digest of a 256-bit server-generated secret workspace ID, unique short invite code, created time. Index secret digest and invite code; never return the database row publicly.
+- capabilities: hashed join-issued bearer credential and workspace reference. Index digest and workspace; deleted along with workspace data.
 - devices: digest of a server-generated 256-bit installation credential. Its issuance is globally rate limited. This is a bearer credential, not physical device attestation.
 - threads: workspace document reference, name and last-activity timestamp. Index workspace.
 - tasks: workspace and thread references, title and boolean completion. Index workspace and thread; creation order is Convex creation order.
@@ -34,7 +35,7 @@ Disconnected content is labeled as potentially stale; writes are rejected while 
 ## Steps and acceptance checks
 
 - [x] 1. Record plan/decisions and environment guard; implement schema, private ownership helpers, server issuance, scoped CRUD, atomic completion decision, limiter and bounded deletion. Automated Convex tests: isolation, guessed IDs, invalid-input attempts consume limits, global limit across credentials, completion/no-op/untick, empty state, full cleanup and code invalidation. Run lint/typecheck, commit after checks pass.
-- [ ] 2. Replace active SQLite access with persisted workspace bootstrap and reactive Convex data. Adapt Home, detail, create/session and Spark save/context; add thread rename. Retain drafts and server acknowledgment, mark disconnection. Feed snapshot counts into existing sphere. Automated checks plus lint/typecheck; commit after checks pass.
+- [x] 2. Replace active SQLite access with persisted workspace bootstrap and reactive Convex data. Adapt Home, detail, create/session and Spark save/context; add thread rename. Retain drafts and server acknowledgment, mark disconnection. Feed snapshot counts into existing sphere. Automated checks plus lint/typecheck; commit after checks pass.
 - [ ] 3. Add screenshot-consistent safe-area Settings: current counts, connection status, copy/share code, confirmed join, leave and destructive delete. Confirm warnings explain every device loses all data and any member can delete. Automated checks, lint/typecheck; commit after checks pass.
 - [ ] 4. STOP for user phone checks. On two devices verify shared CRUD/ticks/sessions, persistence after force quit, isolation from a third workspace, offline drafts and reconnect, local-only confetti, reduce motion/tilt/accessibility, Spark generate/save, canceled confirmations, leave, and deletion recovery. Test wrong invite throttling. Do not claim real synchronization until observed. Record each prompt requirement PASS/FAIL/NOT VERIFIED and remaining blockers. Commit verification after checks pass.
 
@@ -50,3 +51,5 @@ Disconnected content is labeled as potentially stale; writes are rejected while 
 Public issuance can be abused and a global budget permits denial of service; step 1 bounds it. Short codes reduce secrecy compared with the long capability; step 1 throttles attempts. AsyncStorage is not encrypted; device compromise exposes access. Network is required for initial access and writes; step 2 reports that honestly. Snapshot size is appropriate for this personal app; large workspaces will require pagination before exceeding Convex query limits. Phone/Expo Go module compatibility and deployment remain unverified until step 4. Existing dev process must generate Convex bindings and push functions; never start it here.
 
 Step 1 evidence: five convex-test backend cases pass (mock runtime, not live synchronization); TypeScript and Expo lint pass. Workspace deletion invalidates all alias capabilities; cleanup removes them.
+
+Step 2 evidence: reactive provider and all active screens use Convex; 7 backend tests and 19 regression checks pass; live independent WebSocket clients verify CRUD, ticks, latest-session updates, isolation, persisted server capability reuse and deletion notification. TypeScript, lint and iOS bundle export pass. AsyncStorage and physical app restart remain step 4 checks.
