@@ -1,6 +1,6 @@
 # 003 Add a task checklist to each thread
 
-Status: planned
+Status: in progress
 
 ## Done when
 
@@ -13,6 +13,8 @@ On a phone, add two tasks to a thread and tick one. The header reads “1 of 2 c
 - [ ] **Add completion feedback.** Use a labeled checkbox with an accessible checked state. Apply a checkmark, strikethrough, and slightly reduced title opacity on completion. Reverse all three when unticked. Install the SDK 58-compatible haptics package with `npx expo install expo-haptics`. Trigger native feedback once after a successful tick.
 
 Run lint and typecheck. For the phone check, pause and ask the user to add, tick, and rename a checked task, then reopen the app. Verify the title, count, styling, and a single subtle haptic on completion. Untick it and verify the count drops silently. Cancel deletion, then confirm it and verify the total drops. Check an empty thread reads “0 of 0 completed” and that task changes leave session-based daily momentum alone. Commit each step after its checks pass.
+
+Automated storage, daily-progress, lint, and typecheck checks pass. Phone verification is pending.
 
 ## Decisions
 

@@ -86,6 +86,46 @@ test('save-time completion only fires for the first session on the final unfinis
   assert.equal(shouldCelebrateSessionSave([], 1), false);
 });
 
+test('task schema supports fresh install and v1 migration with scoped cascade deletion', () => {
+  const fresh = new DatabaseSync(':memory:');
+  try {
+    fresh.exec(`PRAGMA foreign_keys = ON;
+      CREATE TABLE threads (id INTEGER PRIMARY KEY, name TEXT);
+      CREATE TABLE sessions (id INTEGER PRIMARY KEY, thread_id INTEGER REFERENCES threads(id) ON DELETE CASCADE);
+      CREATE TABLE tasks (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE, title TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0,1)));
+      CREATE INDEX tasks_by_thread ON tasks(thread_id, id);
+      PRAGMA user_version = 2;
+      INSERT INTO threads VALUES (1, 'Piano'), (2, 'Website');
+      INSERT INTO sessions VALUES (1, 1);`);
+    fresh.prepare('INSERT INTO tasks (thread_id, title) VALUES (?, ?)').run(1, 'Warm up');
+    fresh.prepare('INSERT INTO tasks (thread_id, title, completed) VALUES (?, ?, ?)').run(1, 'Practice scales', 1);
+    fresh.prepare('INSERT INTO tasks (thread_id, title) VALUES (?, ?)').run(2, 'Review homepage');
+    assert.deepEqual(fresh.prepare('SELECT title, completed FROM tasks WHERE thread_id = 1 ORDER BY id').all().map((row) => ({ title: row.title, completed: row.completed })), [
+      { title: 'Warm up', completed: 0 }, { title: 'Practice scales', completed: 1 },
+    ]);
+    fresh.prepare('DELETE FROM threads WHERE id = ?').run(1);
+    assert.equal(fresh.prepare('SELECT count(*) AS count FROM tasks WHERE thread_id = 1').get().count, 0);
+    assert.equal(fresh.prepare('SELECT title FROM tasks').get().title, 'Review homepage');
+  } finally { fresh.close(); }
+
+  const upgraded = new DatabaseSync(':memory:');
+  try {
+    upgraded.exec(`PRAGMA foreign_keys = ON;
+      CREATE TABLE threads (id INTEGER PRIMARY KEY, name TEXT);
+      CREATE TABLE sessions (id INTEGER PRIMARY KEY, thread_id INTEGER REFERENCES threads(id) ON DELETE CASCADE, accomplished TEXT);
+      INSERT INTO threads VALUES (7, 'Existing');
+      INSERT INTO sessions VALUES (9, 7, 'Still here');
+      PRAGMA user_version = 1;
+      CREATE TABLE tasks (id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE, title TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0,1)));
+      CREATE INDEX tasks_by_thread ON tasks(thread_id, id);
+      PRAGMA user_version = 2;`);
+    assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 2);
+    assert.equal(upgraded.prepare('SELECT name FROM threads WHERE id = 7').get().name, 'Existing');
+    assert.equal(upgraded.prepare('SELECT accomplished FROM sessions WHERE id = 9').get().accomplished, 'Still here');
+    assert.equal(upgraded.prepare('SELECT count(*) AS count FROM tasks').get().count, 0);
+  } finally { upgraded.close(); }
+});
+
 test('SkSL compiles in Skia and exposes the expected uniforms', async () => {
   const CanvasKit = await require('canvaskit-wasm/bin/full/canvaskit.js')();
   const source = readFileSync(require.resolve('../src/components/liquid-sphere-shader.ts'), 'utf8').split('`')[1];
