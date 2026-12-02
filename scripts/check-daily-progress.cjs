@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
 const { test } = require('node:test');
-const { localDayWindow, progressCounts, completedBySession, DAILY_PROGRESS_QUERY } = require('../src/utils/daily-progress.ts');
+const { localDayWindow, progressCounts, completedBySession, shouldCelebrateSessionSave, DAILY_PROGRESS_QUERY } = require('../src/utils/daily-progress.ts');
 const { filteredGravity, gravityTilt } = require('../src/utils/liquid-tilt.ts');
 
 test('tilt follows gravity, rejects missing data, and filters hand movement and noise', () => {
@@ -76,6 +76,14 @@ test('celebration needs a newly worked thread, not launch, deletion, or day roll
   assert.equal(completedBySession(previous, { ...completed, day: 'tomorrow' }), false);
   assert.equal(completedBySession(previous, { day: 'today', threads: [{ id: 1, worked_today: 1 }] }), false);
   assert.equal(completedBySession(previous, { day: 'today', threads: [] }), false);
+});
+
+test('save-time completion only fires for the first session on the final unfinished thread', () => {
+  assert.equal(shouldCelebrateSessionSave([{ id: 1, worked_today: 0 }, { id: 2, worked_today: 0 }], 1), false);
+  assert.equal(shouldCelebrateSessionSave([{ id: 1, worked_today: 1 }, { id: 2, worked_today: 0 }], 2), true);
+  assert.equal(shouldCelebrateSessionSave([{ id: 1, worked_today: 1 }, { id: 2, worked_today: 1 }], 1), false);
+  assert.equal(shouldCelebrateSessionSave([{ id: 1, worked_today: 0 }], 99), false);
+  assert.equal(shouldCelebrateSessionSave([], 1), false);
 });
 
 test('SkSL compiles in Skia and exposes the expected uniforms', async () => {

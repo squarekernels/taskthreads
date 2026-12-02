@@ -29,3 +29,10 @@ export function completedBySession(previous: DailyProgress | null, next: DailyPr
       (old) => old.id === thread.id && old.worked_today === 0 && thread.worked_today !== 0,
     ));
 }
+
+export function shouldCelebrateSessionSave(threads: DailyThread[], targetThreadId: number) {
+  const target = threads.find((thread) => thread.id === targetThreadId);
+  return Boolean(target && target.worked_today === 0
+    && threads.length > 0
+    && threads.every((thread) => thread.id === targetThreadId || thread.worked_today !== 0));
+}

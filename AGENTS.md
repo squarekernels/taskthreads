@@ -1,4 +1,36 @@
+This app is a local-first personal continuity app that remembers where I left off across my projects and learning activities. Instead of managing endless to-do lists, it helps me capture my progress and resume work without losing context.
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+
+- When a step needs a check on the phone, stop and ask me to do it, and say exactly what to look for.
+- Do not start a simulator or emulator unless I ask.
+- Do not start the dev server (`npx expo start`) unless I ask, because I run it myself in my own terminal so I can scan the QR code.
+- Commit after each plan step whose checks pass.
+
+## Conventions
+
+When adding or revising a plan in `docs/plans/`, update the feature summary below and link to the plan. Each plan tracks its implementation status and acceptance checks.
+
+## Planned features
+
+### Thread capture and resume
+
+- Create a thread with a nonblank name for a project or learning activity.
+- Record a session with three prompts. Accomplishments and blockers are optional. A next step is required. Each successful save appends a session and returns to the thread. A failed save preserves the form contents.
+- Show threads by recent activity. Each row previews the latest next step or shows “No sessions yet”. Opening a thread shows its full latest session with the next step first.
+- Persist threads and all saved sessions in on-device SQLite across app restarts. Confirm deletion by naming the thread, then delete it and its sessions together. [Thread plan](docs/plans/001-thread.md)
+
+### Daily momentum celebration
+
+- Celebrate once when a successful save records the first session of the local day on the last unfinished thread. Opening or refreshing the app, saving another session on a completed thread, deleting an unfinished thread, and an empty list all stay quiet. Completing a newly added thread or reaching full progress on a new day can trigger another burst.
+- Coordinate screen-wide Skia confetti and the momentum sphere’s bubbles on one 2.4-second timeline. Animate forest, sage, and warm cream flecks with Reanimated, varying their size, rotation, and sideways drift. Navigating back during the burst shows only the time remaining.
+- Keep taps, scrolling, navigation, and accessibility focus available throughout. Skip confetti with Reduce Motion enabled. Stop on backgrounding or a change to Reduce Motion, and release animation resources on completion or unmount. [Daily momentum confetti plan](docs/plans/002-daily-momentum-confetti.md)
+
+### Thread task checklist
+
+- Add, rename, tick, untick, and delete tasks on thread detail. Keep tasks in creation order, confirm deletion by title, and show the saved count, including “0 of 0 completed”.
+- Use a checked indicator, strikethrough, and slightly dimmed text for completed tasks. Play one subtle native haptic after a successful tick. Unticking is silent.
+- Persist each thread’s checklist in the existing local SQLite database. Task completion is independent of session-based daily momentum. [Thread task checklist plan](docs/plans/003-thread-task-checklist.md)
 
 ## Expo has changed — do not trust your training data
 

@@ -1,11 +1,12 @@
 import { Canvas, Circle, Shader, Skia } from '@shopify/react-native-skia';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, AppState, StyleSheet, View } from 'react-native';
 import { cancelAnimation, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { LIQUID_SHADER, SPHERE_SIZE } from '@/components/liquid-sphere-shader';
 import { useLiquidTilt } from '@/hooks/use-liquid-tilt';
+import { subscribeToDailyCelebration } from '@/utils/daily-celebration';
 
 type Props = { worked: number; total: number; fill: number; celebration: number };
 
@@ -35,7 +36,9 @@ export function DailyProgressSphere({ worked, total, fill, celebration }: Props)
   const bubbleTime = useSharedValue(0);
   const level = useSharedValue(fill);
   const burstRemaining = useSharedValue(0);
-  const previousCelebration = useRef(celebration);
+  const [celebrationStartedAt, setCelebrationStartedAt] = useState<number | null>(null);
+
+  useEffect(() => subscribeToDailyCelebration((event) => setCelebrationStartedAt(event.startedAt)), []);
 
   useFocusEffect(useCallback(() => {
     setVisible(true);
@@ -68,10 +71,9 @@ export function DailyProgressSphere({ worked, total, fill, celebration }: Props)
   }, [fill, level, reduceMotion]);
 
   useEffect(() => {
-    if (reduceMotion) burstRemaining.set(0);
-    else if (celebration !== previousCelebration.current) burstRemaining.set(2.4);
-    previousCelebration.current = celebration;
-  }, [burstRemaining, celebration, reduceMotion]);
+    if (reduceMotion || celebrationStartedAt === null) burstRemaining.set(0);
+    else burstRemaining.set(Math.max(0, 2.4 - (Date.now() - celebrationStartedAt) / 1000));
+  }, [burstRemaining, celebrationStartedAt, reduceMotion]);
 
   const { setActive } = useFrameCallback(({ timeSincePreviousFrame }) => {
     const delta = Math.min(timeSincePreviousFrame ?? 0, 64) / 1000;

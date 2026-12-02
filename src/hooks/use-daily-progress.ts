@@ -3,11 +3,11 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { completedBySession, DAILY_PROGRESS_QUERY, type DailyProgress, type DailyThread, localDayWindow, progressCounts } from '@/utils/daily-progress';
+import { DAILY_PROGRESS_QUERY, type DailyThread, localDayWindow, progressCounts } from '@/utils/daily-progress';
 
 export function useDailyProgress() {
   const db = useSQLiteContext();
-  const previous = useRef<DailyProgress | null>(null);
+  const currentDay = useRef<string | null>(null);
   const [progress, setProgress] = useState({ worked: 0, total: 0, fill: 0.01, celebration: 0 });
 
   useFocusEffect(useCallback(() => {
@@ -25,10 +25,8 @@ export function useDailyProgress() {
         if (disposed || currentRequest !== request) return;
         // Ignore an in-flight read that crossed midnight; the scheduled read will replace it.
         if (localDayWindow().start !== window.start) return;
-        const next = { day: window.start, threads };
-        const celebrate = completedBySession(previous.current, next);
-        previous.current = next;
-        setProgress((old) => ({ ...progressCounts(threads), celebration: old.celebration + Number(celebrate) }));
+        currentDay.current = window.start;
+        setProgress((old) => ({ ...progressCounts(threads), celebration: old.celebration }));
       } catch (error) {
         console.error('Unable to read daily thread progress', error);
       }
@@ -40,7 +38,7 @@ export function useDailyProgress() {
     });
     // Also detect device clock/timezone changes while the screen stays open.
     const clockTimer = setInterval(() => {
-      if (AppState.currentState === 'active' && previous.current?.day !== localDayWindow().start) void refresh();
+      if (AppState.currentState === 'active' && currentDay.current !== localDayWindow().start) void refresh();
     }, 30_000);
     return () => {
       disposed = true;
