@@ -1,4 +1,4 @@
-export const SPHERE_SIZE = 136;
+export const SPHERE_SIZE = 72;
 
 export const LIQUID_SHADER = `
 uniform float time;
@@ -9,7 +9,7 @@ uniform float3 liquidColor;
 uniform float3 lightColor;
 
 half4 main(float2 position) {
-  float2 uv = position / 136.0;
+  float2 uv = position / ${SPHERE_SIZE}.0;
   // Rotate about the circle's center into gravity-aligned coordinates. A rotated
   // circular segment has the same area at every angle, so tilt cannot change fill.
   float2 centered = uv - float2(0.5);

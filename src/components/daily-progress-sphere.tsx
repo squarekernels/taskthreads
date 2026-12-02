@@ -8,7 +8,7 @@ import { LIQUID_SHADER, SPHERE_SIZE } from '@/components/liquid-sphere-shader';
 import { useLiquidTilt } from '@/hooks/use-liquid-tilt';
 import { subscribeToDailyCelebration } from '@/utils/daily-celebration';
 
-type Props = { worked: number; total: number; fill: number; celebration: number };
+type Props = { completed: number; total: number; fill: number };
 
 // Existing forest and sage colors used by the home screen's buttons and marks.
 const FOREST = [0x26 / 255, 0x3c / 255, 0x35 / 255];
@@ -25,7 +25,7 @@ function compileShader() {
   }
 }
 
-export function DailyProgressSphere({ worked, total, fill, celebration }: Props) {
+export function DailyProgressSphere({ completed, total, fill }: Props) {
   const effect = useMemo(() => compileShader(), []);
   const initialReduceMotion = useReducedMotion();
   const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
@@ -71,9 +71,9 @@ export function DailyProgressSphere({ worked, total, fill, celebration }: Props)
   }, [fill, level, reduceMotion]);
 
   useEffect(() => {
-    if (reduceMotion || celebrationStartedAt === null) burstRemaining.set(0);
+    if (!visible || !foreground || reduceMotion || celebrationStartedAt === null) burstRemaining.set(0);
     else burstRemaining.set(Math.max(0, 2.4 - (Date.now() - celebrationStartedAt) / 1000));
-  }, [burstRemaining, celebrationStartedAt, reduceMotion]);
+  }, [burstRemaining, celebrationStartedAt, foreground, reduceMotion, visible]);
 
   const { setActive } = useFrameCallback(({ timeSincePreviousFrame }) => {
     const delta = Math.min(timeSincePreviousFrame ?? 0, 64) / 1000;
@@ -95,7 +95,7 @@ export function DailyProgressSphere({ worked, total, fill, celebration }: Props)
 
   return (
     <View style={styles.container} accessible accessibilityRole="image"
-      accessibilityLabel={`Worked on ${worked} of ${total} threads today`}>
+      accessibilityLabel={`${completed} of ${total} threads completed`}>
       <View style={styles.sphere} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {effect && (
           <Canvas style={styles.canvas}>
@@ -110,7 +110,7 @@ export function DailyProgressSphere({ worked, total, fill, celebration }: Props)
 }
 
 const styles = StyleSheet.create({
-  container: { alignItems: 'center', paddingBottom: 24 },
+  container: { alignItems: 'center' },
   sphere: { width: SPHERE_SIZE, height: SPHERE_SIZE, borderRadius: SPHERE_SIZE / 2, overflow: 'hidden', backgroundColor: '#DBE5D8' },
   canvas: { width: SPHERE_SIZE, height: SPHERE_SIZE },
 });

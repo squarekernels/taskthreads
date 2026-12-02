@@ -25,6 +25,20 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Hide Expo's development overlay
+
+The floating blue gear is Expo's development Tools button, not TaskThreads settings.
+It is not included in production builds. On SDK 58, start your own development
+server with the following command, then scan the newly generated QR code to hide
+the gear and automatic developer menu for that launch:
+
+```bash
+EXPO_NO_DEV_MENU=1 npx expo start
+```
+
+This flag is supported by the installed Expo CLI. It changes the launch URL rather
+than the app's production configuration. See [Expo's debugging tools](https://docs.expo.dev/debugging/tools/).
+
 ## Get a fresh project
 
 When you're ready, run:
