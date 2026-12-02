@@ -26,6 +26,7 @@ test('Spark provider integration', async t => {
       else process.env[name] = saved[name];
     }
   });
+  t.mock.method(console, 'warn', () => {});
   process.env.LLM_MODEL = 'configured-model';
   process.env.LLM_API_KEY = 'test-server-key';
 
@@ -54,7 +55,7 @@ test('Spark provider integration', async t => {
         return completion();
       });
       const result = await generateIdea('build');
-      assert.ok(result.idea.length <= 280);
+      assert.ok(result.idea.length <= 1200);
       assert.ok(Number.isInteger(result.cursor) && result.cursor >= 0 && result.cursor <= 65535);
       t.mock.restoreAll();
     }
@@ -69,7 +70,7 @@ test('Spark provider integration', async t => {
     for (const topic of ['learn', 'build', 'smarter']) await generateIdea(topic);
     assert.equal(prompts.size, 3);
     const first = await generateIdea('learn');
-    await assert.rejects(generateIdea('learn', first.cursor), /repeated/);
+    await assert.rejects(generateIdea('learn', first.cursor), /repeated/i);
   });
 
   await t.test('fails before fetching for missing or invalid configuration', async t => {
@@ -89,7 +90,7 @@ test('Spark provider integration', async t => {
   await t.test('rejects failed, malformed, empty, oversized and truncated completions without retrying', async t => {
     for (const response of [
       new Response('private provider details', { status: 401 }),
-      new Response('not JSON'), Response.json({}), completion(''), completion('x'.repeat(281)),
+      new Response('not JSON'), Response.json({}), completion(''), completion('x'.repeat(1201)),
       Response.json({ choices: [{ finish_reason: 'length', message: { content: '{"idea":"partial"}' } }] }),
       Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'not JSON' } }] }),
     ]) {
@@ -100,12 +101,33 @@ test('Spark provider integration', async t => {
     }
   });
 
+  await t.test('passes bounded progress context and rejects invalid API context', async t => {
+    const context = [{ name: 'Learning', tasks: [{ title: 'Read', completed: true }], session: { accomplished: 'Chapter 1', blocker: '', next_step: 'Practice' } }];
+    t.mock.method(global, 'fetch', async (_, options) => {
+      const messages = JSON.parse(options.body).messages;
+      assert.match(messages[2].content, /Chapter 1/);
+      assert.match(messages[2].content, /completed/);
+      return completion();
+    });
+    assert.equal((await POST(request({ topic: 'learn', context }))).status, 200);
+    assert.equal((await POST(request({ topic: 'learn', context: [{ name: 'Invalid' }] }))).status, 400);
+    assert.equal((await POST(request({ topic: 'build', context: Array(4).fill(context[0]) }))).status, 400);
+  });
+
+  await t.test('classifies authentication, model and provider-limit errors without exposing provider bodies', async t => {
+    for (const [status, code] of [[401, 'provider_auth'], [403, 'provider_auth'], [404, 'provider_model'], [429, 'provider_limit'], [500, 'provider_failure']]) {
+      t.mock.method(global, 'fetch', async () => new Response('private provider details', { status }));
+      await assert.rejects(generateIdea('learn'), { code, upstreamStatus: status });
+      t.mock.restoreAll();
+    }
+  });
+
   await t.test('aborts a slow upstream request after 15 seconds', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     t.mock.method(global, 'fetch', (_, { signal }) => new Promise((resolve, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     }));
-    const pending = assert.rejects(generateIdea('build'), { name: 'AbortError' });
+    const pending = assert.rejects(generateIdea('build'), { code: 'timeout' });
     t.mock.timers.tick(15_000);
     await pending;
   });
@@ -120,7 +142,7 @@ test('Spark provider integration', async t => {
     t.mock.method(global, 'fetch', async () => { throw new Error('private provider details'); });
     const failure = await POST(request({ topic: 'learn' }));
     assert.equal(failure.status, 502);
-    assert.deepEqual(await failure.json(), { error: 'Could not generate an idea.' });
+    assert.deepEqual(await failure.json(), { error: 'The backend could not reach the AI provider. Please try again.', code: 'provider_network' });
     assert.equal((await POST(request({ topic: 'invalid' }))).status, 400);
   });
 });

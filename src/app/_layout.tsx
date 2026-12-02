@@ -55,6 +55,7 @@ export default function RootLayout() {
       <SQLiteProvider databaseName="taskthreads.db" onInit={migrateDatabase}>
         <>
           <Stack>
+            <Stack.Screen name="spark" options={{ title: "Spark", headerShown: false }} />
             <Stack.Screen name="index" options={{ title: "Threads", headerShown: false }} />
             <Stack.Screen
               name="create"

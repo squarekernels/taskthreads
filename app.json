@@ -27,7 +27,8 @@
       [
         "expo-router",
         {
-          "apiRoutes": true
+          "apiRoutes": true,
+          "origin": "https://taskthreads.expo.app"
         }
       ],
       [

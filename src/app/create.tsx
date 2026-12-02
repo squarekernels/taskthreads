@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,22 +9,33 @@ import { ThemedView } from '@/components/themed-view';
 
 export default function CreateThreadScreen() {
   const db = useSQLiteContext();
-  const [name, setName] = useState('');
+  const { sparkIdea } = useLocalSearchParams<{ sparkIdea?: string }>();
+  const suggestion = typeof sparkIdea === 'string' ? sparkIdea.slice(0, 1200) : '';
+  const [name, setName] = useState(suggestion.slice(0, 80));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   async function createThread() {
+    if (savingRef.current) return;
     const trimmedName = name.trim();
     if (!trimmedName) {
       setError('Give this thread a name to continue.');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
-      const result = await db.runAsync('INSERT INTO threads (name) VALUES (?)', trimmedName);
-      router.replace(`/thread/${result.lastInsertRowId}`);
+      let threadId = 0;
+      await db.withExclusiveTransactionAsync(async txn => {
+        const result = await txn.runAsync('INSERT INTO threads (name) VALUES (?)', trimmedName);
+        threadId = result.lastInsertRowId;
+        if (suggestion) await txn.runAsync('INSERT INTO tasks (thread_id, title) VALUES (?, ?)', threadId, suggestion);
+      });
+      router.replace(`/thread/${threadId}`);
     } catch {
       setError('Could not save this thread. Please try again.');
+      savingRef.current = false;
       setSaving(false);
     }
   }

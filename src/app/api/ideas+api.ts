@@ -1,5 +1,6 @@
+import { SparkError } from '../../server/spark-error';
 import { generateIdea } from '../../server/spark-generator';
-import { isCursor, isIdea, isTopic } from '../../utils/spark';
+import { isCursor, isIdea, isTopic, isSparkContext } from '../../utils/spark';
 
 let resetAt = 0;
 let used = 0;
@@ -19,8 +20,9 @@ export async function POST(request: Request) {
     return json({ error: 'Invalid JSON.' }, 400);
   }
   if (!body || typeof body !== 'object' || !isTopic(body.topic) ||
-      Object.keys(body).some(key => key !== 'topic' && key !== 'cursor') ||
-      ('cursor' in body && !isCursor(body.cursor))) {
+      Object.keys(body).some(key => key !== 'topic' && key !== 'cursor' && key !== 'context') ||
+      ('cursor' in body && !isCursor(body.cursor)) ||
+      ('context' in body && !isSparkContext(body.context))) {
     return json({ error: 'Choose one of the three Spark topics.' }, 400);
   }
 
@@ -34,10 +36,19 @@ export async function POST(request: Request) {
   }
   used++;
   try {
-    const idea = await generateIdea(body.topic, body.cursor);
+    const idea = await generateIdea(body.topic, body.cursor, body.context);
     if (isIdea(idea)) return json(idea, 200);
-  } catch {
-    // Provider details must stay on the server.
+    throw new SparkError('invalid_response');
+  } catch (error) {
+    const failure = error instanceof SparkError ? error : new SparkError('provider_failure');
+    if (process.env.NODE_ENV !== 'production') {
+      // Never log raw errors, provider bodies, request context or credentials.
+      console.warn('[Spark API]', {
+        topic: body.topic, code: failure.code, upstreamStatus: failure.upstreamStatus,
+        baseConfigured: Boolean(process.env.LLM_BASE_URL),
+        modelConfigured: Boolean(process.env.LLM_MODEL), keyConfigured: Boolean(process.env.LLM_API_KEY),
+      });
+    }
+    return json({ error: failure.message, code: failure.code }, failure.status);
   }
-  return json({ error: 'Could not generate an idea.' }, 502);
 }

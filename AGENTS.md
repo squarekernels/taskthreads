@@ -36,8 +36,8 @@ When adding or revising a plan in `docs/plans/`, update the feature summary belo
 
 ### Spark
 
-- Open Spark from Home and choose a learning, project or workflow idea. Each topic returns one short action. “Give me another one” stays on that topic.
-- Use the fixed-topic server API and keep all provider configuration server-side. The generator calls the configured OpenAI-compatible LLM using server-only environment variables. Follow the verification and production Hosting steps in the [Spark plan](docs/plans/004-spark.md).
+- Open Spark from Home and choose “What should I learn next?”, “What should I build?” or “How can I work smarter?”. All three categories and generated responses scroll within the safe area. Retry preserves the failed request; regeneration stays on the selected topic. Save an idea as a task in an existing or new thread.
+- Use the fixed-topic server API and keep all provider configuration server-side. The generator calls the configured OpenAI-compatible LLM using server-only environment variables and bounded recent thread, task and session context. Show distinct configuration, provider, empty-response and network errors; never substitute sample ideas. Follow the verification and production Hosting steps in the [Spark plan](docs/plans/004-spark.md).
 
 ## Expo has changed — do not trust your training data
 

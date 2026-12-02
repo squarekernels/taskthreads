@@ -13,7 +13,7 @@ async function send(body, contentType = 'application/json') {
   });
 }
 
-test('each fixed topic returns a bounded idea and another cursor advances within the topic', async () => {
+test('each fixed topic returns a bounded idea and another cursor changes within the topic', async () => {
   for (const topic of ['learn', 'build', 'smarter']) {
     const first = await send({ topic });
     assert.equal(first.status, 200);
@@ -21,7 +21,7 @@ test('each fixed topic returns a bounded idea and another cursor advances within
     assert.equal(first.headers.get('cache-control'), 'no-store');
     const firstBody = await first.json();
     assert.equal(typeof firstBody.idea, 'string');
-    assert.ok(firstBody.idea.trim().length > 0 && firstBody.idea.length <= 280);
+    assert.ok(firstBody.idea.trim().length > 0 && firstBody.idea.length <= 1200);
     assert.ok(Number.isInteger(firstBody.cursor));
 
     const second = await send({ topic, cursor: firstBody.cursor });
